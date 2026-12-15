@@ -103,3 +103,34 @@ body.dark .court-display-empty{border-color:#435448}
 .live-match-score em{color:var(--muted)}
 body.dark .bracket-team.winner{color:#d5f58a}
 body.dark .result-banner{color:#d5f58a}
+
+/* Tournament-style elimination bracket tree */
+.bracket-legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 0 15px;border-top:1px solid var(--line);font-size:9px;color:var(--muted)}
+.bracket-legend>span{display:flex;align-items:center;gap:6px}.legend-dot{width:7px;height:7px;border-radius:50%;background:#8b9a90;display:inline-block}.legend-dot.live{background:#d69b39}.legend-dot.winner{background:#58a85b}
+.bracket-wrap{overflow-x:auto;padding:12px 8px 22px;scrollbar-width:thin}
+.bracket-tree{display:flex;align-items:flex-start;gap:42px;min-width:max-content;padding:0 12px}
+.bracket-round-tree{width:238px;flex:none;position:relative}
+.bracket-round-tree>h4{height:34px;margin:0 0 8px;padding:0 3px;display:flex;align-items:center;font-size:10px;font-weight:900;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted)}
+.bracket-round-grid{display:grid;grid-auto-flow:row;position:relative}
+.bracket-match-tree{align-self:center;position:relative;z-index:1;min-height:102px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:visible;box-shadow:0 5px 16px #07180f0a}
+.bracket-match-tree:not(:last-child){margin-bottom:0}
+.bracket-match-tree:not(:last-child)::after{content:"";position:absolute;right:-22px;top:50%;width:22px;border-top:2px solid #aab99f;opacity:.8}
+.bracket-round-tree:not(:last-child) .bracket-round-grid::after{content:"";position:absolute;right:-22px;top:0;bottom:0;border-right:2px solid #aab99f;opacity:.45}
+.bracket-match-label{display:flex;justify-content:space-between;align-items:center;padding:7px 9px;border-bottom:1px solid var(--line);font-size:8px;color:var(--muted);font-weight:800;letter-spacing:.5px}
+.bracket-state{padding:3px 6px;border-radius:20px;background:var(--soft);color:var(--muted);font-size:7px;font-weight:900}
+.bracket-state.is-live{background:#fff2dc;color:#946016}.bracket-state.is-done{background:#e8f4e5;color:#34743b}
+.bracket-team-tree{min-height:26px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-bottom:1px solid var(--line);font-size:10px;color:var(--ink)}
+.bracket-team-tree .team-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+.bracket-team-tree strong{min-width:22px;text-align:center;font:800 12px Manrope;color:var(--ink)}
+.bracket-team-tree.is-winner{background:#eaf5e5;color:#245b2b;font-weight:900}.bracket-team-tree.is-winner .team-name,.bracket-team-tree.is-winner strong{color:#245b2b}
+.bracket-match-actions{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:var(--bg);border-radius:0 0 9px 9px;font-size:8px;color:var(--muted)}
+.bracket-match-actions .tiny-btn{padding:4px 7px;font-size:8px}
+.final-match{border:1.5px solid #b9a15c;box-shadow:0 5px 20px #a98a3415}
+.final-match .bracket-match-label{background:#f7f1df;color:#725c25}
+.bracket-champion{display:flex;align-items:center;gap:12px;max-width:420px;margin:12px auto 2px;padding:14px 17px;border:1px solid #c6ad61;border-radius:12px;background:linear-gradient(110deg,#fff8df,#f7f1dc);color:#5b4a20}
+.champion-cup{font-size:25px}.bracket-champion div{display:flex;flex:1;flex-direction:column;gap:3px}.bracket-champion small{font-size:8px;letter-spacing:1.2px;font-weight:900;color:#8a7131}.bracket-champion strong{font-size:14px;color:#4b3c18}.champion-check{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#4d8b4e;color:white;font-weight:900}
+body.dark .bracket-team-tree.is-winner{background:#263e2b;color:#c9f0ad}body.dark .bracket-team-tree.is-winner .team-name,body.dark .bracket-team-tree.is-winner strong{color:#c9f0ad}
+body.dark .bracket-state.is-live{background:#49391e;color:#f5cd7e}body.dark .bracket-state.is-done{background:#263e2b;color:#bde7ae}
+body.dark .bracket-match-label{background:#202d25}body.dark .final-match .bracket-match-label{background:#40391f;color:#f0d88b}
+body.dark .bracket-champion{background:linear-gradient(110deg,#40391f,#302d20);border-color:#8c7740;color:#f0d88b}body.dark .bracket-champion strong,body.dark .bracket-champion small{color:#f0d88b}
+@media(max-width:760px){.bracket-tree{gap:32px}.bracket-round-tree{width:220px}.bracket-legend{gap:10px}.bracket-wrap{padding-left:2px;padding-right:2px}}
