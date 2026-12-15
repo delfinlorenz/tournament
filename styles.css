@@ -72,3 +72,34 @@ body.dark .division-pill{background:#293d2e;color:#c8ee91}
 body.dark .court-display-state.playing{background:#203d2a;color:#91e5a8}body.dark .court-display-state{background:#26394c;color:#a7c4ef}
 @media(max-width:1000px){.court-display-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.court-display-grid{grid-template-columns:1fr}.court-display-banner{align-items:flex-start;flex-direction:column;padding:18px}.court-display-banner h3{font-size:17px}.queue-display-item{gap:8px}.court-display-foot{font-size:8px}}
+
+/* Contrast and theme fixes for the live scoreboard and court display */
+.court-display-card,
+.court-display-card *,
+.queue-display-section,
+.queue-display-section *{color:var(--ink)}
+.court-display-card .court-display-name small,
+.court-display-card .court-display-teams span,
+.court-display-card .court-display-meta,
+.court-display-card .court-display-foot,
+.court-display-card .court-display-empty,
+.queue-display-section .queue-display-heading>span,
+.queue-display-section .queue-display-title>span,
+.queue-display-section .queue-match-info small,
+.queue-display-section .queue-match-info i{color:var(--muted)}
+.court-display-card .court-display-score strong{color:var(--ink);font-size:clamp(34px,4vw,44px);font-weight:900;text-shadow:none}
+.court-display-card .court-display-state{background:#e8eef8;color:#234d80}
+.court-display-card .court-display-state.playing{background:#e2f5e8;color:#176b38}
+.queue-display-section .queue-number{color:#fff}
+body.dark .court-display-card .court-display-state{background:#26394c;color:#c5dcfa}
+body.dark .court-display-card .court-display-state.playing{background:#203d2a;color:#a5edb8}
+body.dark .court-display-card .court-display-score strong{color:#f2f8f3}
+body.dark .court-display-card .court-display-icon{color:#c6e99a}
+body.dark .queue-display-item{background:#26372c}
+body.dark .court-display-empty{border-color:#435448}
+/* Keep score text high-contrast in both themes */
+.score-num{color:#d5f58a}
+.live-match-score{color:var(--ink)}
+.live-match-score em{color:var(--muted)}
+body.dark .bracket-team.winner{color:#d5f58a}
+body.dark .result-banner{color:#d5f58a}
