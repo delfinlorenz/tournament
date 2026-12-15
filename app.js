@@ -1,15 +1,14 @@
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const STORE='northYardPickleball_v2';
-const demoUsers={admin:{email:'admin@northyard.local',password:'northyard123',name:'North Yard Admin',role:'Super Admin'},staff:{email:'staff@northyard.local',password:'northyard123',name:'Tournament Staff',role:'Tournament Staff'},player:{email:'player@northyard.local',password:'northyard123',name:'Alex Morgan',role:'Player'}};
 const seed={tournaments:[],players:[],teams:[],courts:[],matches:[],activities:[],scoreEvents:[]};
 let db=loadDB(),currentUser=null,currentPage='dashboard',activeMatch=null,bracketTournamentId=db.tournaments[0]?.id||null;
-let persistentDB=null;
+let persistentDB=null, supabaseClient=null, cloudChannel=null, cloudSaveTimer=null, cloudReady=false, applyingCloudState=false;
 let lastSyncVersion=Date.now();
 const liveChannel=('BroadcastChannel' in window)?new BroadcastChannel('north-yard-live-updates'):null;
 const dbReady=initPersistentDB();
-// Upgrade older browser data with the doubles pickleball starting server state.
-db.teams.forEach(t=>{if(!t.division)t.division='Open / Other'});
-db.matches.forEach(m=>{if(m.serverNumber==null)m.serverNumber=2;if(!m.servingSide)m.servingSide='A';if(m.scoreA==null)m.scoreA=0;if(m.scoreB==null)m.scoreB=0;});if(!Array.isArray(db.scoreEvents))db.scoreEvents=[];
+const cloudInit=initCloud();
+// Normalize local records and preserve the pickleball starting server state.
+db=normalizeWorkspace(db);
 function loadDB(){try{return JSON.parse(localStorage.getItem(STORE))||structuredClone(seed)}catch{return structuredClone(seed)}}
 function openPersistentDB(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){resolve(null);return}let req=indexedDB.open('NorthYardTournamentDB_v2',1);req.onupgradeneeded=()=>{let d=req.result;if(!d.objectStoreNames.contains('workspace'))d.createObjectStore('workspace')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
 async function initPersistentDB(){try{persistentDB=await openPersistentDB();if(!persistentDB)return;let saved=await new Promise((resolve,reject)=>{let tx=persistentDB.transaction('workspace','readonly'),r=tx.objectStore('workspace').get('main');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});if(saved&&saved.tournaments&&saved.players&&saved.teams&&saved.matches){db=saved;bracketTournamentId=db.tournaments[0]?.id||null}else{await persistToIndexedDB();}localStorage.setItem(STORE,JSON.stringify(db));}catch(err){console.warn('IndexedDB unavailable; using browser storage fallback.',err)}}
@@ -18,11 +17,101 @@ function save(){
  const snapshot=JSON.stringify(db);
  try{localStorage.setItem(STORE,snapshot)}catch(e){console.warn('LocalStorage backup unavailable',e)}
  persistToIndexedDB().catch(e=>console.error('Could not save IndexedDB snapshot',e));
- // Broadcast changes immediately to other open North Yard tabs on this browser/device.
+ // Local open-tab sync remains useful when internet is unavailable.
  lastSyncVersion=Date.now();
  const message={type:'north-yard-db-update',version:lastSyncVersion,snapshot};
  if(liveChannel)liveChannel.postMessage(message);
  try{localStorage.setItem(STORE+'_live_signal',JSON.stringify({version:lastSyncVersion,snapshot}))}catch(e){}
+ // Cloud persistence is queued to avoid sending a request for every rapid UI mutation.
+ if(cloudReady && supabaseClient && currentUser && !applyingCloudState){
+   clearTimeout(cloudSaveTimer);
+   setCloudIndicator('Saving…');
+   cloudSaveTimer=setTimeout(persistCloudWorkspace,350);
+ }
+}
+function setCloudIndicator(label, state=''){
+ const el=$('#liveSyncState');
+ if(el){el.textContent=label;el.classList.toggle('sync-error',state==='error');}
+}
+async function persistCloudWorkspace(){
+ if(!supabaseClient || !currentUser || applyingCloudState)return;
+ const payload=structuredClone(db);
+ const {error}=await supabaseClient.from('ny_workspace').upsert({
+   id:1,payload,updated_at:new Date().toISOString(),updated_by:currentUser.id
+ },{onConflict:'id'});
+ if(error){console.error('Cloud save failed:',error);setCloudIndicator('Cloud save failed','error');toast('Cloud save failed. Check connection and Supabase policies.');return;}
+ setCloudIndicator('Cloud · saved');
+}
+async function initCloud(){
+ try{
+   const response=await fetch('/api/supabase-config',{cache:'no-store'});
+   if(!response.ok)throw new Error('Supabase config endpoint is not available. Deploy the /api function and set Vercel variables.');
+   const cfg=await response.json();
+   if(!cfg.url||!cfg.publishableKey)throw new Error('Missing SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY in Vercel.');
+   if(!window.supabase?.createClient)throw new Error('Supabase browser library did not load.');
+   supabaseClient=window.supabase.createClient(cfg.url,cfg.publishableKey);
+   cloudReady=true;
+   setCloudIndicator('Cloud · ready');
+ }catch(err){
+   console.warn('Cloud connection not configured:',err);
+   setCloudIndicator('Local only','error');
+ }
+}
+async function loadCloudWorkspace(){
+ if(!supabaseClient||!currentUser)return;
+ setCloudIndicator('Loading cloud…');
+ const {data,error}=await supabaseClient.from('ny_workspace').select('payload').eq('id',1).maybeSingle();
+ if(error){console.error('Cloud load failed:',error);setCloudIndicator('Cloud load failed','error');throw error;}
+ applyingCloudState=true;
+ try{
+   if(data?.payload){
+     db=normalizeWorkspace(data.payload);
+     await persistToIndexedDB();
+     try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}
+   }else{
+     // Only an administrator/staff account may initialize the shared workspace.
+     if(currentUser.role==='Player')throw new Error('The shared workspace has not been initialized yet. Ask a Super Admin or Tournament Staff member to sign in first.');
+     const {error:insertError}=await supabaseClient.from('ny_workspace').insert({
+       id:1,payload:db,updated_at:new Date().toISOString(),updated_by:currentUser.id
+     });
+     if(insertError && insertError.code!=='23505')throw insertError;
+     if(insertError?.code==='23505'){
+       const latest=await supabaseClient.from('ny_workspace').select('payload').eq('id',1).single();
+       if(latest.error)throw latest.error;
+       db=normalizeWorkspace(latest.data.payload);
+     }
+   }
+ }finally{applyingCloudState=false;}
+ subscribeCloudWorkspace();
+ setCloudIndicator('Cloud · connected');
+}
+function normalizeWorkspace(value){
+ const result={...structuredClone(seed),...(value||{})};
+ for(const key of Object.keys(seed))if(!Array.isArray(result[key]))result[key]=[];
+ result.teams.forEach(t=>{if(!t.division)t.division='Open / Other'});
+ result.matches.forEach(m=>{if(m.serverNumber==null)m.serverNumber=2;if(!m.servingSide)m.servingSide='A';if(m.scoreA==null)m.scoreA=0;if(m.scoreB==null)m.scoreB=0;});
+ return result;
+}
+function subscribeCloudWorkspace(){
+ if(!supabaseClient)return;
+ if(cloudChannel)supabaseClient.removeChannel(cloudChannel);
+ cloudChannel=supabaseClient.channel('north-yard-workspace-live')
+  .on('postgres_changes',{event:'*',schema:'public',table:'ny_workspace',filter:'id=eq.1'},async payload=>{
+    const row=payload.new;
+    if(!row?.payload || row.updated_by===currentUser?.id)return;
+    applyingCloudState=true;
+    try{
+      db=normalizeWorkspace(row.payload);
+      try{localStorage.setItem(STORE,JSON.stringify(db))}catch(e){}
+      await persistToIndexedDB();
+      setCloudIndicator('Cloud · updated');
+      if(currentUser)render();
+    }catch(err){console.error('Could not apply cloud update:',err);setCloudIndicator('Sync error','error')}
+    finally{applyingCloudState=false;}
+  }).subscribe(status=>{
+    if(status==='SUBSCRIBED')setCloudIndicator('Cloud · live');
+    else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setCloudIndicator('Cloud · reconnecting','error');
+  });
 }
 function receiveLiveUpdate(message){
  if(!message||message.type!=='north-yard-db-update'||!message.snapshot||message.version<=lastSyncVersion)return;
@@ -42,11 +131,42 @@ window.addEventListener('storage',e=>{
 function esc(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function id(){return Math.max(0,...Object.values(db).filter(Array.isArray).flat().map(x=>Number(x.id)||0))+1}
 function toast(msg){let t=$('#toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2600)}
-async function login(user){await dbReady;currentUser=user;$('#loginScreen').classList.add('hidden');$('#app').classList.remove('hidden');$('#userName').textContent=user.name;$('#userRole').textContent=user.role;$('#userAvatar').textContent=user.name[0].toUpperCase();$('#topName').textContent=user.name.split(' ')[0];$('#topAvatar').textContent=user.name[0].toUpperCase();$('#todayDate').textContent=new Intl.DateTimeFormat('en',{weekday:'short',month:'short',day:'numeric',year:'numeric'}).format(new Date());render()}
-$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();await dbReady;let email=$('#loginEmail').value.trim().toLowerCase(),password=$('#loginPassword').value;let user=Object.values(demoUsers).find(u=>u.email===email&&u.password===password);if(!user){toast('Invalid demo credentials. Please try again.');return}login(user)});
-$$('[data-login]').forEach(b=>b.addEventListener('click',()=>{let u=demoUsers[b.dataset.login];$('#loginEmail').value=u.email;$('#loginPassword').value=u.password;login(u)}));
+async function completeLogin(authUser){
+ await dbReady;
+ const {data:profile,error}=await supabaseClient.from('ny_user_profiles').select('full_name,role,active').eq('user_id',authUser.id).single();
+ if(error||!profile||!profile.active){await supabaseClient.auth.signOut();throw new Error('Your account has no active North Yard role. Ask the administrator to add your profile in Supabase.')}
+ currentUser={id:authUser.id,email:authUser.email,name:profile.full_name||authUser.email.split('@')[0],role:profile.role};
+ await loadCloudWorkspace();
+ $('#loginScreen').classList.add('hidden');$('#app').classList.remove('hidden');
+ $('#userName').textContent=currentUser.name;$('#userRole').textContent=currentUser.role;
+ $('#userAvatar').textContent=currentUser.name[0].toUpperCase();$('#topName').textContent=currentUser.name.split(' ')[0];$('#topAvatar').textContent=currentUser.name[0].toUpperCase();
+ $('#todayDate').textContent=new Intl.DateTimeFormat('en',{weekday:'short',month:'short',day:'numeric',year:'numeric'}).format(new Date());
+ render();
+}
+$('#loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ await cloudInit;
+ if(!supabaseClient){toast('Cloud connection is not configured. Check Vercel environment variables and /api setup.');return;}
+ const email=$('#loginEmail').value.trim().toLowerCase(),password=$('#loginPassword').value;
+ const submit=$('#loginForm button[type="submit"]');submit.disabled=true;submit.textContent='Signing in…';
+ try{
+   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   await completeLogin(data.user);
+ }catch(err){console.error(err);toast(err.message||'Sign in failed.');}
+ finally{submit.disabled=false;submit.innerHTML='Sign in <span>↗</span>';}
+});
 $('#logoutBtn').addEventListener('click',logout);
-function logout(){currentUser=null;$('#app').classList.add('hidden');$('#loginScreen').classList.remove('hidden');$('#sidebar').classList.remove('open');$('#loginPassword').value='';$('#loginEmail').focus();$('#modalRoot').innerHTML=''}$('#menuBtn').onclick=()=>$('#sidebar').classList.add('open');$('#closeSidebar').onclick=()=>$('#sidebar').classList.remove('open');$('#themeBtn').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('nyTheme',document.body.classList.contains('dark')?'dark':'light')};if(localStorage.getItem('nyTheme')==='dark')document.body.classList.add('dark');$('#year').textContent=new Date().getFullYear();
+async function logout(){
+ if(supabaseClient){await supabaseClient.auth.signOut();if(cloudChannel){await supabaseClient.removeChannel(cloudChannel);cloudChannel=null;}}
+ currentUser=null;$('#app').classList.add('hidden');$('#loginScreen').classList.remove('hidden');$('#sidebar').classList.remove('open');$('#loginPassword').value='';$('#loginEmail').focus();$('#modalRoot').innerHTML='';
+}
+async function restoreSupabaseSession(){
+ await cloudInit;
+ if(!supabaseClient)return;
+ const {data}=await supabaseClient.auth.getSession();
+ if(data?.session?.user){try{await completeLogin(data.session.user)}catch(err){console.warn('Session restore failed:',err);toast(err.message||'Could not restore session.')}}
+}$('#menuBtn').onclick=()=>$('#sidebar').classList.add('open');$('#closeSidebar').onclick=()=>$('#sidebar').classList.remove('open');$('#themeBtn').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('nyTheme',document.body.classList.contains('dark')?'dark':'light')};if(localStorage.getItem('nyTheme')==='dark')document.body.classList.add('dark');$('#year').textContent=new Date().getFullYear();
 const pageNames={dashboard:['Overview','Good morning'],tournaments:['Tournaments','Tournament management'],players:['Players','Player directory'],teams:['Teams','Team management'],matches:['Matches & Courts','Match operations'],brackets:['Brackets','Tournament brackets'],scoreboard:['Live scoreboard','Live match control'],scoring:['Score entry','Court scoring & match records'],results:['Results & stats','Tournament insights'],public:['Public tournament','Public view'],settings:['Settings','Workspace settings']};
 $('#nav').addEventListener('click',e=>{let b=e.target.closest('[data-page]');if(b)go(b.dataset.page)});document.addEventListener('click',e=>{let b=e.target.closest('[data-page]');if(b&&!b.closest('#nav'))go(b.dataset.page)});
 function go(page){currentPage=page;$('#sidebar').classList.remove('open');$$('.nav-link').forEach(n=>n.classList.toggle('active',n.dataset.page===page));$('#crumb').textContent=pageNames[page][0].toUpperCase();$('#pageTitle').innerHTML=(page==='dashboard'?'Good morning':pageNames[page][1])+`<span class="lime">.</span>`;render()}
@@ -138,3 +258,6 @@ function exportExcel(){
 }
 function makeStoredZip(files){const enc=new TextEncoder(),parts=[],central=[];let offset=0;const crc32=data=>{let c=~0;for(let b of data){c^=b;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xEDB88320:0)}return (~c)>>>0};const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];for(const [name,content] of Object.entries(files)){let n=enc.encode(name),d=enc.encode(content),crc=crc32(d),local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(d.length),...u32(d.length),...u16(n.length),...u16(0),...n,...d]);parts.push(local);central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(d.length),...u32(d.length),...u16(n.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset),...n]));offset+=local.length}let csize=central.reduce((a,b)=>a+b.length,0),end=new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(central.length),...u16(central.length),...u32(csize),...u32(offset),...u16(0)]);return new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}function restoreBackup(e){let file=e.target.files[0];if(!file)return;let reader=new FileReader();reader.onload=()=>{try{let parsed=JSON.parse(reader.result);if(!parsed.tournaments||!parsed.players||!parsed.teams||!parsed.matches)throw Error();db=parsed;save();render();toast('Backup restored successfully.')}catch{toast('Invalid North Yard backup file.')}};reader.readAsText(file)}
+
+// Restore an authenticated Supabase session after the browser SDK and local store are ready.
+Promise.all([dbReady,cloudInit]).then(restoreSupabaseSession).catch(err=>console.warn('Startup restore:',err));

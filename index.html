@@ -11,10 +11,10 @@
   <div id="toast" class="toast" role="status"></div>
   <section id="loginScreen" class="login-screen">
     <div class="login-art"><img class="login-logo" src="assets/north-yard-logo.png" alt="North Yard Pickleball logo"><div class="login-copy"><p class="eyebrow">PLAY WITH PURPOSE</p><h1>Every point.<br><em>Every moment.</em></h1><p>One home for your tournament operations, match days, and champions.</p></div><div class="login-bottom">NORTH YARD PICKLEBALL <span>TOURNAMENT MANAGEMENT</span></div></div>
-    <div class="login-panel"><div class="login-box"><div class="mobile-brand"><img src="assets/north-yard-logo.png" alt="North Yard Pickleball logo"></div><p class="eyebrow">WELCOME BACK</p><h2>Sign in to your court.</h2><p class="muted">Sign in with one of the local accounts below.</p>
+    <div class="login-panel"><div class="login-box"><div class="mobile-brand"><img src="assets/north-yard-logo.png" alt="North Yard Pickleball logo"></div><p class="eyebrow">WELCOME BACK</p><h2>Sign in to your court.</h2><p class="muted">Sign in with your North Yard account.</p>
       <form id="loginForm"><label>Email address<input id="loginEmail" type="email" value="" placeholder="name@example.com" required></label><label>Password<input id="loginPassword" type="password" value="" required></label><button class="btn btn-primary full" type="submit">Sign in <span>↗</span></button></form>
-      <div class="demo-accounts"><b>DEMO ACCOUNTS</b><button data-login="admin">Super Admin <span>admin@northyard.local</span></button><button data-login="staff">Tournament Staff <span>staff@northyard.local</span></button><button data-login="player">Player <span>player@northyard.local</span></button><small>Password for all: <strong>northyard123</strong></small></div>
-      <p class="login-note">Local workspace · Records are saved on this device</p></div></div>
+      <div class="demo-accounts"><b>SECURE WORKSPACE</b><small>Accounts are managed by the North Yard administrator. Contact your administrator if you need access.</small></div>
+      <p class="login-note">Shared cloud workspace · Live tournament synchronization</p></div></div>
   </section>
   <div id="app" class="app hidden">
     <aside class="sidebar" id="sidebar"><div class="side-brand"><img class="side-logo" src="assets/north-yard-logo.png" alt="North Yard Pickleball logo"><button id="closeSidebar" class="icon-btn mobile-only">×</button></div>
@@ -28,5 +28,6 @@
     </main>
   </div>
   <div id="modalRoot"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body></html>
