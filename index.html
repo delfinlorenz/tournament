@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10251d"><title>North Yard Pickleball | Tournament Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="toast" class="toast" role="status"></div>
+  <section id="loginScreen" class="login-screen">
+    <div class="login-art"><img class="login-logo" src="assets/north-yard-logo.png" alt="North Yard Pickleball logo"><div class="login-copy"><p class="eyebrow">PLAY WITH PURPOSE</p><h1>Every point.<br><em>Every moment.</em></h1><p>One home for your tournament operations, match days, and champions.</p></div><div class="login-bottom">NORTH YARD PICKLEBALL <span>TOURNAMENT MANAGEMENT</span></div></div>
+    <div class="login-panel"><div class="login-box"><div class="mobile-brand"><img src="assets/north-yard-logo.png" alt="North Yard Pickleball logo"></div><p class="eyebrow">WELCOME BACK</p><h2>Sign in to your court.</h2><p class="muted">Sign in with one of the local accounts below.</p>
+      <form id="loginForm"><label>Email address<input id="loginEmail" type="email" value="" placeholder="name@example.com" required></label><label>Password<input id="loginPassword" type="password" value="" required></label><button class="btn btn-primary full" type="submit">Sign in <span>↗</span></button></form>
+      <div class="demo-accounts"><b>DEMO ACCOUNTS</b><button data-login="admin">Super Admin <span>admin@northyard.local</span></button><button data-login="staff">Tournament Staff <span>staff@northyard.local</span></button><button data-login="player">Player <span>player@northyard.local</span></button><small>Password for all: <strong>northyard123</strong></small></div>
+      <p class="login-note">Local workspace · Records are saved on this device</p></div></div>
+  </section>
+  <div id="app" class="app hidden">
+    <aside class="sidebar" id="sidebar"><div class="side-brand"><img class="side-logo" src="assets/north-yard-logo.png" alt="North Yard Pickleball logo"><button id="closeSidebar" class="icon-btn mobile-only">×</button></div>
+      <div class="side-label">WORKSPACE</div><nav id="nav"><button class="nav-link active" data-page="dashboard"><i>▦</i> Overview</button><button class="nav-link" data-page="tournaments"><i>◈</i> Tournaments</button><button class="nav-link" data-page="players"><i>♙</i> Players</button><button class="nav-link" data-page="teams"><i>♧</i> Teams</button><button class="nav-link" data-page="matches"><i>▤</i> Matches & Courts</button><button class="nav-link" data-page="brackets"><i>⌘</i> Brackets</button><button class="nav-link" data-page="scoring"><i>＋</i> Score entry</button><button class="nav-link" data-page="scoreboard"><i>◎</i> Live scoreboard</button><button class="nav-link" data-page="results"><i>↗</i> Results & stats</button></nav>
+      <div class="side-label side-label-bottom">GENERAL</div><nav><button class="nav-link" data-page="public"><i>◉</i> Public tournament</button><button class="nav-link" data-page="settings"><i>⚙</i> Settings</button></nav>
+      <div class="sidebar-bottom"><div class="help-card"><span class="help-icon">✦</span><b>Ready for match day?</b><p>Keep your tournament moving smoothly.</p><button data-page="matches">View schedule <span>→</span></button></div><div class="profile-mini"><div class="avatar" id="userAvatar">A</div><div class="profile-info"><b id="userName">Admin User</b><small id="userRole">Super Admin</small></div><button id="logoutBtn" class="icon-btn" title="Sign out">↪</button></div></div>
+    </aside>
+    <main class="main"><header class="topbar"><div class="top-left"><button id="menuBtn" class="icon-btn mobile-only">☰</button><div><div class="breadcrumb">NORTH YARD <span>/</span> <b id="crumb">OVERVIEW</b></div><h2 id="pageTitle">Good morning<span class="lime">.</span></h2></div></div><div class="top-actions"><span class="date-pill" id="todayDate"></span><span class="live-sync-pill" id="liveSyncState"><i></i> Live sync</span><button id="themeBtn" class="icon-btn" title="Toggle theme">◐</button><button class="user-pill" id="topUser"><span class="avatar tiny" id="topAvatar">A</span><b id="topName">Admin</b><span>⌄</span></button></div></header>
+      <section id="pageContent" class="content"></section>
+      <footer class="footer"><span>© <span id="year"></span> NORTH YARD PICKLEBALL</span><span>BUILT FOR THE LOVE OF THE GAME <b>●</b></span></footer>
+    </main>
+  </div>
+  <div id="modalRoot"></div>
+  <script src="app.js"></script>
+</body></html>
