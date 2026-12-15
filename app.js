@@ -98,7 +98,7 @@ function subscribeCloudWorkspace(){
  cloudChannel=supabaseClient.channel('north-yard-workspace-live')
   .on('postgres_changes',{event:'*',schema:'public',table:'ny_workspace',filter:'id=eq.1'},async payload=>{
     const row=payload.new;
-    if(!row?.payload || row.updated_by===currentUser?.id)return;
+    if(!row?.payload)return; // Do not filter by updated_by: multiple devices may be signed in as the same Supabase user.
     applyingCloudState=true;
     try{
       db=normalizeWorkspace(row.payload);
